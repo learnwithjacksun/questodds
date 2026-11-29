@@ -5,7 +5,7 @@ import Link from "next/link";
 import { STATS_VERIFIED_LEAGUES } from "@/lib/sporty/sports";
 
 /** Bump the suffix to show a new announcement to everyone again. */
-const SEEN_KEY = "qo-football-update-v1";
+const SEEN_KEY = "qo-football-update-v2";
 const COLORS = ["#7b61ff", "#00c2ff", "#ff4fd8", "#17c964", "#f5a524", "#ff6b6b"];
 
 function alreadySeen(): boolean {
@@ -146,8 +146,12 @@ export function FootballUpdatePopup({
           aria-labelledby="qo-pop-title"
           onClick={(e) => e.stopPropagation()}
         >
-          <span className="qo-pop-tag">New</span>
-          <h2 id="qo-pop-title">Football predictions just got better</h2>
+          <span className="qo-pop-tag">Update</span>
+          <h2 id="qo-pop-title">Payments are fixed, and football got better</h2>
+          <p>
+            <strong>Payments are working again.</strong> The payment issue has been fixed and restored, so you
+            can upgrade to VIP by bank transfer now.
+          </p>
           <p>
             Football picks now come with an extra layer of checks. Matches in the{" "}
             {STATS_VERIFIED_LEAGUES.map((l) => l.name).join(", ")} are also reviewed against live team
