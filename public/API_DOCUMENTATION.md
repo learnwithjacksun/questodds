@@ -1,6 +1,6 @@
 # SportyBet Automation & VIP Platform API Documentation
 
-Official API documentation for the SportyBet Automation engine, Telegram bot, QuestPay v1 payment system, and Next.js web dashboard integration.
+Official API documentation for the SportyBet Automation engine, Telegram bot, RESIV payment system, and Next.js web dashboard integration.
 
 - **Production Base URL:** `https://sportybetcodeautomation.onrender.com`
 - **CORS:** Enabled globally (`Access-Control-Allow-Origin: *`)
@@ -21,10 +21,10 @@ Official API documentation for the SportyBet Automation engine, Telegram bot, Qu
    - `GET /api/analytics/global`
    - `GET /api/analytics/user/:userId`
    - `GET /api/slips/latest`
-4. [Payment & QuestPay Checkout](#4-payment--questpay-checkout)
+4. [Payment & RESIV Checkout](#4-payment--resiv-checkout)
    - `POST /api/payment/initialize` *(Web Dashboard Checkout)*
    - `GET /api/payment/verify/:reference` *(Web Verification)*
-   - `POST /webhook/questpay` *(QuestPay IPN)*
+   - `POST /webhook/resiv` *(RESIV webhook)*
    - `GET /ping`
 5. [Next.js / TypeScript Integration Client](#5-nextjs--typescript-integration-client)
 
@@ -122,7 +122,7 @@ When using `telegram-login.js` or OpenID Connect:
 The system unifies identity using the **Telegram User ID** (`chatId`, e.g. `6916043986`). Because MongoDB persists subscribers under this unique ID, payments made on either platform instantly unlock both:
 
 #### Scenario A: User pays inside the Telegram Bot ➔ Opens Website
-1. User pays ₦1,000 on Telegram via the bot (`/pay` or QuestPay link).
+1. User pays ₦1,000 on Telegram via the bot (`/pay` or the checkout link).
 2. The payment webhook saves their subscription under their Telegram ID: `6916043986`.
 3. User opens the website dashboard and clicks **"Log In with Telegram"**.
 4. The dashboard calls `POST /api/auth/telegram`.
@@ -133,8 +133,8 @@ The system unifies identity using the **Telegram User ID** (`chatId`, e.g. `6916
 1. On the website dashboard, user logs in with Telegram (or links their Telegram account in Settings). The website stores their `telegramId: "6916043986"`.
 2. User clicks **"Upgrade to VIP"** on the website.
 3. The website calls `POST /api/payment/initialize` with `{ "telegramId": "6916043986" }`.
-4. User pays via dynamic Virtual Account (Bank Transfer) or Card.
-5. QuestPay webhook fires or web verification runs:
+4. User pays by bank transfer on the hosted RESIV checkout page.
+5. RESIV webhook fires or web verification runs:
    - Backend marks `6916043986` as VIP active in MongoDB.
    - The Telegram bot sends a direct message to the user on Telegram:
      *`🎉 Payment of ₦1,000 received! Your VIP subscription has been activated for 7 days!`*
@@ -356,7 +356,7 @@ Returns the latest slips for live tickers, proof tickers, or recent activity str
 
 ---
 
-## 4. Payment & QuestPay Checkout
+## 4. Payment & RESIV Checkout
 
 ### Initialize Web Checkout
 Used when a user clicks "Upgrade to VIP" on the web dashboard. Automatically links the checkout to their Telegram ID so both platforms get credited.
@@ -378,14 +378,10 @@ Used when a user clicks "Upgrade to VIP" on the web dashboard. Automatically lin
 {
   "success": true,
   "reference": "VIP-6916043986-1741234567890",
-  "checkoutUrl": "https://payments.questlabs.cc/pay/VIP-6916043986-1741234567890",
+  "checkoutUrl": "https://pay.resiv.cc/...",
   "amount": 1000,
-  "virtualAccount": {
-    "bankName": "Wema Bank / Xixapay",
-    "accountNumber": "9876543210",
-    "accountName": "SportyBet Codes VIP",
-    "expiresAt": "2026-11-04T18:30:00.000Z"
-  }
+  "virtualAccount": null,
+  "expiresAt": "2026-11-04T18:30:00.000Z"
 }
 ```
 
@@ -397,6 +393,9 @@ Called by the web frontend after the user completes payment (or clicks "I have t
 - **Endpoint:** `/api/payment/verify/:reference`
 - **Method:** `GET`
 - **Example:** `/api/payment/verify/VIP-6916043986-1741234567890`
+
+#### Not paid
+`{ success: false, status, message, held? }` where `status` is `pending`, `expired`, `cancelled`, `failed`, `amount_mismatch`, `unknown`, or `underpaid`/`overpaid`/`late`/`needs_review` with `held: true`.
 
 #### Success Response (`200 OK`)
 ```json
@@ -411,11 +410,8 @@ Called by the web frontend after the user completes payment (or clicks "I have t
 
 ---
 
-### QuestPay Payment Webhook
-Configured inside the QuestPay Merchant Dashboard under **Webhook Settings**:
-- **URL:** `https://sportybetcodeautomation.onrender.com/webhook/questpay`
-- **Security:** Verified with HMAC-SHA256 signature header `x-questpay-signature`.
-- **Event:** `payment.received`
+### RESIV Payment Webhook
+Handled entirely by the backend (the dashboard never calls RESIV):
 - **Action:** Automatically credits the subscriber for `SUB_DAYS` (7 days) and notifies them in Telegram.
 
 ### Health Check & Keep-Alive
@@ -508,12 +504,8 @@ export interface CheckoutResponse {
   reference?: string;
   checkoutUrl?: string;
   amount?: number;
-  virtualAccount?: {
-    bankName: string;
-    accountNumber: string;
-    accountName: string;
-    expiresAt?: string;
-  };
+  virtualAccount?: null; // always null: the hosted checkout shows the bank details
+  expiresAt?: string;
   error?: string;
 }
 
@@ -559,7 +551,7 @@ export async function checkSubscription(telegramId: string): Promise<Subscriptio
 }
 
 /**
- * Initialize QuestPay checkout for a user on the web dashboard
+ * Initialize RESIV checkout for a user on the web dashboard
  */
 export async function initializePayment(telegramId: string, email?: string): Promise<CheckoutResponse> {
   const res = await fetch(`${API_BASE}/api/payment/initialize`, {

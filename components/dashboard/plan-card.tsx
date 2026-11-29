@@ -35,16 +35,16 @@ export function HowPaying() {
       <h3>How paying works</h3>
       <ol className="qo-steps">
         <li>
-          <strong>Start the payment.</strong> We create a one-time bank account number for it. It
-          expires, so have your bank app ready.
+          <strong>Start the payment.</strong> You&apos;ll be taken to a secure bank-transfer page that shows
+          where to send the money. Have your bank app ready.
         </li>
         <li>
           <strong>Transfer exactly {formatNaira(VIP_PRICE_NGN)}.</strong> Use any Nigerian bank app. Don&apos;t
           round the amount up or down.
         </li>
         <li>
-          <strong>Wait for confirmation.</strong> This page checks automatically. If nothing changes about 5
-          seconds after you&apos;ve paid, tap <em>I&apos;ve paid</em>.
+          <strong>Wait for confirmation.</strong> After paying you&apos;re brought back here and we confirm the
+          transfer automatically. Don&apos;t pay twice.
         </li>
       </ol>
       <p className="qo-fine">{VIP_TERMS.method}</p>

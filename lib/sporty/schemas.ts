@@ -333,14 +333,9 @@ export const checkoutSchema = z.object({
   reference: z.string().optional(),
   checkoutUrl: httpUrl.optional(),
   amount: z.number().optional(),
-  virtualAccount: z
-    .object({
-      bankName: z.string(),
-      accountNumber: z.string(),
-      accountName: z.string(),
-      expiresAt: z.string().optional(),
-    })
-    .optional(),
+  /** Always null now: the hosted checkout page shows the transfer details. */
+  virtualAccount: z.null().optional(),
+  expiresAt: z.string().optional(),
 });
 export type Checkout = z.infer<typeof checkoutSchema>;
 
@@ -353,6 +348,8 @@ export const paymentStatusSchema = z.object({
   amount: z.number().optional(),
   /** True when this reference was credited earlier. A normal, successful outcome. */
   alreadyCredited: z.boolean().optional(),
+  /** True when the money arrived but needs a manual review (underpaid, overpaid, late...). */
+  held: z.boolean().optional(),
 });
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
 
@@ -362,6 +359,7 @@ export type PaymentCheck = {
   status: string;
   message?: string;
   alreadyCredited?: boolean;
+  held?: boolean;
   /** null when the subscription lookup failed (don't treat that as "not subscribed"). */
   subscription: Subscription | null;
 };

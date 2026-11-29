@@ -60,6 +60,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ referen
     status: payment.status === "fulfilled" ? (payment.value.status ?? "unpaid") : "unknown",
     message: payment.status === "fulfilled" ? payment.value.message : undefined,
     alreadyCredited: payment.status === "fulfilled" ? payment.value.alreadyCredited : undefined,
+    held: payment.status === "fulfilled" ? payment.value.held : undefined,
     subscription: subscription.status === "fulfilled" ? subscription.value : null,
   };
   if (body.status === "paid") after(() => markPaid(reference));

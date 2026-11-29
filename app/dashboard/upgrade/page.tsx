@@ -16,7 +16,7 @@ async function UpgradeBody({ user }: { user: CurrentUser }) {
     <>
       <AccessCard access={access} hideAction />
       <section className="qo-dash-section">
-        <Upgrade active={access.allowed} baselineExpiresAt={access.expiresAt} />
+        <Upgrade active={access.allowed} />
       </section>
     </>
   );
