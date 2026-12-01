@@ -415,6 +415,15 @@ Called by the web frontend after the user completes payment (or clicks "I have t
 
 ---
 
+### Admin: Grant VIP Days *(dashboard only, signed)*
+Called by the dashboard when an admin gives a user bonus days.
+
+- **Endpoint:** `/api/admin/subscription/grant`
+- **Method:** `POST`
+- **Auth:** header `x-service-signature: t=<unix>,v1=<hex>`, where `v1 = HMAC-SHA256(SERVICE_SHARED_SECRET, "<t>.POST./api/admin/subscription/grant.<sha256 hex of raw body>")`. Window: 5 minutes.
+- **Body:** `{ "userId": "<mongo _id>", "telegramId"?: "...", "days": 1-365, "reason"?: "...", "grantedBy": "admin@email", "idempotencyKey": "<uuid>" }`
+- **Response:** `{ "success": true, "alreadyApplied": false, "daysAdded": 7, "subscription": { ...same shape as /api/subscription } }`
+
 ### Xixapay Payment Webhook
 Handled entirely by the backend (the dashboard never calls Xixapay). VIP is activated only when the signed webhook arrives for the exact amount:
 - **Action:** Automatically credits the subscriber for `SUB_DAYS` (7 days) and notifies them in Telegram.

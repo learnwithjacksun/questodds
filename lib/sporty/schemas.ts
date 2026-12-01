@@ -42,6 +42,15 @@ export const subscriptionResponseSchema = z.object({
   subscription: subscriptionSchema,
 });
 
+export const grantResultSchema = z.object({
+  success: z.boolean(),
+  /** True when this idempotency key was already applied: nothing was added again. */
+  alreadyApplied: z.boolean().optional(),
+  daysAdded: z.number().optional(),
+  subscription: subscriptionSchema,
+});
+export type GrantResult = z.infer<typeof grantResultSchema>;
+
 /** What our own GET /api/subscription returns for the signed-in user. */
 export type SubscriptionStatus = {
   active: boolean;

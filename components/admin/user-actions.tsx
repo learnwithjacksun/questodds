@@ -23,17 +23,25 @@ export function UserActions({ userId, username, status, hasTelegram, note, canMo
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState(note);
   const [confirmText, setConfirmText] = useState("");
+  const [days, setDays] = useState("7");
+  const [grantReason, setGrantReason] = useState("");
+  // One key per attempt: a retry after a timeout can't add the days twice. Renewed after success.
+  const [grantKey, setGrantKey] = useState(() => crypto.randomUUID());
+  const dayCount = Number(days);
+  const validDays = Number.isInteger(dayCount) && dayCount >= 1 && dayCount <= 365;
 
-  async function run(body: Record<string, unknown>, done: string, question?: string) {
-    if (question && !window.confirm(question)) return;
+  async function run(body: Record<string, unknown>, done: string, question?: string): Promise<boolean> {
+    if (question && !window.confirm(question)) return false;
     setBusy(true);
     try {
       await postJson(`/api/admin/users/${userId}`, body);
       toast.success(done);
       if (body.action === "delete") router.replace("/admin/users");
       else router.refresh();
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -133,6 +141,64 @@ export function UserActions({ userId, username, status, hasTelegram, note, canMo
               </button>
             )}
           </div>
+        </section>
+      )}
+
+      {canModify && (
+        <section className="qo-card">
+          <h3>Give VIP days</h3>
+          <p className="qo-fine">
+            A bonus on top of any current plan. It applies to the website and Telegram, since they share one
+            subscription{hasTelegram ? " (Telegram is linked, so they get a message there too)" : ""}.
+          </p>
+          <div className="qo-admin-btns">
+            {[3, 7, 14, 30].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={days === String(n) ? "qo-btn-primary qo-btn-sm" : "qo-btn-ghost qo-btn-sm"}
+                onClick={() => setDays(String(n))}
+              >
+                {n} days
+              </button>
+            ))}
+          </div>
+          <input
+            className="qo-input"
+            type="number"
+            min={1}
+            max={365}
+            inputMode="numeric"
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+            aria-label="Number of days to give"
+          />
+          <input
+            className="qo-input"
+            value={grantReason}
+            maxLength={200}
+            placeholder="Reason (optional, staff only)"
+            onChange={(e) => setGrantReason(e.target.value)}
+            aria-label="Reason for the bonus"
+          />
+          <button
+            type="button"
+            className="qo-btn-primary qo-btn-sm"
+            disabled={busy || !validDays}
+            onClick={async () => {
+              const ok = await run(
+                { action: "grant_vip", days: dayCount, reason: grantReason, idempotencyKey: grantKey },
+                `Gave ${dayCount} VIP day${dayCount === 1 ? "" : "s"}`,
+                `Give ${username} ${dayCount} day${dayCount === 1 ? "" : "s"} of VIP?`,
+              );
+              if (ok) {
+                setGrantKey(crypto.randomUUID());
+                setGrantReason("");
+              }
+            }}
+          >
+            Give {validDays ? dayCount : "…"} day{dayCount === 1 ? "" : "s"}
+          </button>
         </section>
       )}
 

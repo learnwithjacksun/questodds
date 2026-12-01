@@ -6,6 +6,7 @@ import { audit } from "@/lib/admin/audit";
 import { actorOf, guardAdmin } from "@/lib/auth/require-admin";
 import { effectiveRole } from "@/lib/auth/roles";
 import { User } from "@/lib/models/user";
+import { SportyApiError, grantSubscriptionDays } from "@/lib/sporty/client";
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reveal_email") }),
@@ -15,6 +16,12 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("unlink_telegram") }),
   z.object({ action: z.literal("set_note"), note: z.string().max(2000) }),
   z.object({ action: z.literal("set_role"), role: z.enum(["user", "admin"]) }),
+  z.object({
+    action: z.literal("grant_vip"),
+    days: z.number().int().min(1).max(365),
+    reason: z.string().trim().max(200).optional(),
+    idempotencyKey: z.string().uuid(),
+  }),
   z.object({ action: z.literal("delete"), confirm: z.string() }),
 ]);
 
@@ -101,6 +108,42 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       await target.save();
       await log("user.role_changed", { role: input.role });
       return NextResponse.json({ ok: true });
+
+    case "grant_vip": {
+      let result;
+      try {
+        result = await grantSubscriptionDays({
+          userId: target.id,
+          telegramId: target.telegramId ?? undefined,
+          days: input.days,
+          reason: input.reason || undefined,
+          grantedBy: staff.email,
+          idempotencyKey: input.idempotencyKey,
+        });
+      } catch (err) {
+        const message = err instanceof SportyApiError ? err.message : "Couldn't reach the code service.";
+        console.error("[admin] grant_vip failed", err instanceof Error ? err.name : "error");
+        return fail(message, 502);
+      }
+      // Local snapshot for the admin lists, only after the backend confirmed.
+      if (result.subscription.expiresAt) {
+        await User.updateOne({ _id: target._id }, { vipUntil: new Date(result.subscription.expiresAt) });
+      }
+      if (!result.alreadyApplied) {
+        await log("user.vip_granted", {
+          days: input.days,
+          reason: input.reason,
+          expiresAt: result.subscription.expiresAt,
+          telegramLinked: !!target.telegramId,
+        });
+      }
+      return NextResponse.json({
+        ok: true,
+        alreadyApplied: !!result.alreadyApplied,
+        expDate: result.subscription.expDate,
+        daysLeft: result.subscription.daysLeft,
+      });
+    }
 
     case "delete":
       if (staff.role !== "owner") return fail("Only an owner can delete accounts", 403);

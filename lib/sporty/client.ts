@@ -1,8 +1,10 @@
 import "server-only";
 import type { z } from "zod";
+import { signServiceRequest } from "@/lib/service-signature";
 import {
   checkoutSchema,
   generateResultSchema,
+  grantResultSchema,
   globalStatsSchema,
   latestSlipsSchema,
   paymentStatusSchema,
@@ -14,6 +16,7 @@ import {
   type Checkout,
   type GenerateResult,
   type GlobalStats,
+  type GrantResult,
   type LatestSlip,
   type PaymentStatus,
   type QuestSpecialStart,
@@ -50,21 +53,32 @@ export class SportyApiError extends Error {
   }
 }
 
-type RequestOptions = { method?: "GET" | "POST"; body?: unknown; timeoutMs?: number };
+type RequestOptions = {
+  method?: "GET" | "POST";
+  body?: unknown;
+  timeoutMs?: number;
+  /** Sign the request with SERVICE_SHARED_SECRET (for admin-only backend endpoints). */
+  signed?: boolean;
+};
 
 async function request<S extends z.ZodType>(
   path: string,
   schema: S,
-  { method = "GET", body, timeoutMs = READ_TIMEOUT_MS }: RequestOptions = {},
+  { method = "GET", body, timeoutMs = READ_TIMEOUT_MS, signed = false }: RequestOptions = {},
 ): Promise<z.infer<S>> {
   const base = (process.env.SPORTY_API_BASE || DEFAULT_BASE).replace(/\/$/, "");
+
+  const rawBody = body ? JSON.stringify(body) : "";
+  const headers: Record<string, string> = {};
+  if (body) headers["content-type"] = "application/json";
+  if (signed) headers["x-service-signature"] = signServiceRequest(method, path, rawBody);
 
   let res: Response;
   try {
     res = await fetch(`${base}${path}`, {
       method,
-      headers: body ? { "content-type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers: Object.keys(headers).length ? headers : undefined,
+      body: body ? rawBody : undefined,
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
@@ -111,6 +125,28 @@ export async function getSubscription(id: string): Promise<Subscription> {
     { timeoutMs: 8_000 },
   );
   return res.subscription;
+}
+
+/**
+ * Admin bonus: adds `days` of VIP for the account (web and any linked Telegram share one subscription).
+ * Signed; the backend dedupes by `idempotencyKey`, so a retry never adds the days twice.
+ */
+export async function grantSubscriptionDays(input: {
+  userId: string;
+  telegramId?: string;
+  days: number;
+  reason?: string;
+  grantedBy: string;
+  idempotencyKey: string;
+}): Promise<GrantResult> {
+  const res = await request("/api/admin/subscription/grant", grantResultSchema, {
+    method: "POST",
+    body: input,
+    timeoutMs: WRITE_TIMEOUT_MS,
+    signed: true,
+  });
+  if (!res.success) throw new SportyApiError("The code service refused the grant.");
+  return res;
 }
 
 /* ---------- Generation ---------- */
