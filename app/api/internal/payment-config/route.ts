@@ -3,9 +3,6 @@ import { decryptSecret } from "@/lib/config-crypto";
 import { DEFAULTS, SETTINGS_ID } from "@/lib/admin/payment-defaults";
 import { settingsCollection } from "@/lib/admin/payment-settings";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const PATH = "/api/internal/payment-config";
 const NO_STORE = { "Cache-Control": "no-store, max-age=0", Pragma: "no-cache" };
 
