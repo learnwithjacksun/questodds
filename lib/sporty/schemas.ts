@@ -331,10 +331,17 @@ export const checkoutSchema = z.object({
   success: z.boolean(),
   error: z.string().optional(),
   reference: z.string().optional(),
-  checkoutUrl: httpUrl.optional(),
+  /** Always null: there is no hosted checkout page, the dashboard shows the account itself. */
+  checkoutUrl: z.null().optional(),
   amount: z.number().optional(),
-  /** Always null now: the hosted checkout page shows the transfer details. */
-  virtualAccount: z.null().optional(),
+  virtualAccount: z
+    .object({
+      bankName: z.string(),
+      accountNumber: z.string(),
+      accountName: z.string(),
+      expiresAt: z.string(),
+    })
+    .optional(),
   expiresAt: z.string().optional(),
 });
 export type Checkout = z.infer<typeof checkoutSchema>;
@@ -348,18 +355,17 @@ export const paymentStatusSchema = z.object({
   amount: z.number().optional(),
   /** True when this reference was credited earlier. A normal, successful outcome. */
   alreadyCredited: z.boolean().optional(),
-  /** True when the money arrived but needs a manual review (underpaid, overpaid, late...). */
-  held: z.boolean().optional(),
+  expiresAt: z.string().optional(),
 });
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
 
 /** What our own /api/payment/[reference] returns: the checkout status plus the live subscription. */
 export type PaymentCheck = {
-  /** "paid" once the external API confirms it; anything else (e.g. "unpaid") means not yet. */
+  /** "paid" | "pending" | "expired" | "unknown" */
   status: string;
   message?: string;
   alreadyCredited?: boolean;
-  held?: boolean;
+  expiresAt?: string;
   /** null when the subscription lookup failed (don't treat that as "not subscribed"). */
   subscription: Subscription | null;
 };

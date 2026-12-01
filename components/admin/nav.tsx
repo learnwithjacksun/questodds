@@ -12,6 +12,7 @@ import {
   FileSearchIcon,
   Home01Icon,
   Logout01Icon,
+  Settings02Icon,
   UserGroupIcon,
 } from "@hugeicons/core-free-icons";
 import { LogoMark } from "@/components/brand/logo-mark";
@@ -22,6 +23,7 @@ const LINKS = [
   { href: "/admin/payments", label: "Payments", icon: CreditCardIcon },
   { href: "/admin/activity", label: "Activity", icon: Activity01Icon },
   { href: "/admin/audit", label: "Audit", icon: FileSearchIcon },
+  { href: "/admin/settings", label: "Settings", icon: Settings02Icon },
 ];
 
 export function AdminNav({ username, role }: { username: string; role: string }) {

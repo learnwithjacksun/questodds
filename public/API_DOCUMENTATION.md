@@ -1,6 +1,6 @@
 # SportyBet Automation & VIP Platform API Documentation
 
-Official API documentation for the SportyBet Automation engine, Telegram bot, RESIV payment system, and Next.js web dashboard integration.
+Official API documentation for the SportyBet Automation engine, Telegram bot, Xixapay payment system, and Next.js web dashboard integration.
 
 - **Production Base URL:** `https://sportybetcodeautomation.onrender.com`
 - **CORS:** Enabled globally (`Access-Control-Allow-Origin: *`)
@@ -21,10 +21,10 @@ Official API documentation for the SportyBet Automation engine, Telegram bot, RE
    - `GET /api/analytics/global`
    - `GET /api/analytics/user/:userId`
    - `GET /api/slips/latest`
-4. [Payment & RESIV Checkout](#4-payment--resiv-checkout)
+4. [Payment & Xixapay Checkout](#4-payment--xixapay-checkout)
    - `POST /api/payment/initialize` *(Web Dashboard Checkout)*
    - `GET /api/payment/verify/:reference` *(Web Verification)*
-   - `POST /webhook/resiv` *(RESIV webhook)*
+   - `POST /webhook/xixapay` *(Xixapay webhook)*
    - `GET /ping`
 5. [Next.js / TypeScript Integration Client](#5-nextjs--typescript-integration-client)
 
@@ -133,8 +133,8 @@ The system unifies identity using the **Telegram User ID** (`chatId`, e.g. `6916
 1. On the website dashboard, user logs in with Telegram (or links their Telegram account in Settings). The website stores their `telegramId: "6916043986"`.
 2. User clicks **"Upgrade to VIP"** on the website.
 3. The website calls `POST /api/payment/initialize` with `{ "telegramId": "6916043986" }`.
-4. User pays by bank transfer on the hosted RESIV checkout page.
-5. RESIV webhook fires or web verification runs:
+4. User transfers the exact amount to the one-time OPay account shown on the dashboard.
+5. Xixapay webhook fires or web verification runs:
    - Backend marks `6916043986` as VIP active in MongoDB.
    - The Telegram bot sends a direct message to the user on Telegram:
      *`🎉 Payment of ₦1,000 received! Your VIP subscription has been activated for 7 days!`*
@@ -356,7 +356,7 @@ Returns the latest slips for live tickers, proof tickers, or recent activity str
 
 ---
 
-## 4. Payment & RESIV Checkout
+## 4. Payment & Xixapay Checkout
 
 ### Initialize Web Checkout
 Used when a user clicks "Upgrade to VIP" on the web dashboard. Automatically links the checkout to their Telegram ID so both platforms get credited.
@@ -378,9 +378,14 @@ Used when a user clicks "Upgrade to VIP" on the web dashboard. Automatically lin
 {
   "success": true,
   "reference": "VIP-6916043986-1741234567890",
-  "checkoutUrl": "https://pay.resiv.cc/...",
+  "checkoutUrl": null,
   "amount": 1000,
-  "virtualAccount": null,
+  "virtualAccount": {
+    "bankName": "OPay",
+    "accountNumber": "9876543210",
+    "accountName": "Subwallet Telecom Limited",
+    "expiresAt": "2026-11-04T18:30:00.000Z"
+  },
   "expiresAt": "2026-11-04T18:30:00.000Z"
 }
 ```
@@ -395,7 +400,7 @@ Called by the web frontend after the user completes payment (or clicks "I have t
 - **Example:** `/api/payment/verify/VIP-6916043986-1741234567890`
 
 #### Not paid
-`{ success: false, status, message, held? }` where `status` is `pending`, `expired`, `cancelled`, `failed`, `amount_mismatch`, `unknown`, or `underpaid`/`overpaid`/`late`/`needs_review` with `held: true`.
+`{ success: false, status, message, expiresAt? }` where `status` is `pending`, `expired` or `unknown`. Verify is read-only and never credits anything.
 
 #### Success Response (`200 OK`)
 ```json
@@ -410,8 +415,8 @@ Called by the web frontend after the user completes payment (or clicks "I have t
 
 ---
 
-### RESIV Payment Webhook
-Handled entirely by the backend (the dashboard never calls RESIV):
+### Xixapay Payment Webhook
+Handled entirely by the backend (the dashboard never calls Xixapay). VIP is activated only when the signed webhook arrives for the exact amount:
 - **Action:** Automatically credits the subscriber for `SUB_DAYS` (7 days) and notifies them in Telegram.
 
 ### Health Check & Keep-Alive
@@ -502,9 +507,9 @@ export interface SubscriptionResponse {
 export interface CheckoutResponse {
   success: boolean;
   reference?: string;
-  checkoutUrl?: string;
+  checkoutUrl?: null;
   amount?: number;
-  virtualAccount?: null; // always null: the hosted checkout shows the bank details
+  virtualAccount?: { bankName: string; accountNumber: string; accountName: string; expiresAt: string };
   expiresAt?: string;
   error?: string;
 }
@@ -551,7 +556,7 @@ export async function checkSubscription(telegramId: string): Promise<Subscriptio
 }
 
 /**
- * Initialize RESIV checkout for a user on the web dashboard
+ * Initialize Xixapay checkout for a user on the web dashboard
  */
 export async function initializePayment(telegramId: string, email?: string): Promise<CheckoutResponse> {
   const res = await fetch(`${API_BASE}/api/payment/initialize`, {

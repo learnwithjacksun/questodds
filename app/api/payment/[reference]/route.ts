@@ -47,7 +47,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ referen
     alreadyPaid
       ? Promise.resolve<PaymentStatus>({ success: true, status: "paid", alreadyCredited: true })
       : concurrent
-        ? Promise.resolve<PaymentStatus>({ success: false, status: "unknown" })
+        ? Promise.resolve<PaymentStatus>({ success: false, status: "pending" })
         : verifyPayment(reference).finally(() => checking.delete(reference)),
     getSubscription(guard.apiUserId),
   ]);
@@ -57,10 +57,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ referen
   }
 
   const body: PaymentCheck = {
-    status: payment.status === "fulfilled" ? (payment.value.status ?? "unpaid") : "unknown",
+    status: payment.status === "fulfilled" ? (payment.value.status ?? "unknown") : "unknown",
     message: payment.status === "fulfilled" ? payment.value.message : undefined,
     alreadyCredited: payment.status === "fulfilled" ? payment.value.alreadyCredited : undefined,
-    held: payment.status === "fulfilled" ? payment.value.held : undefined,
+    expiresAt: payment.status === "fulfilled" ? payment.value.expiresAt : undefined,
     subscription: subscription.status === "fulfilled" ? subscription.value : null,
   };
   if (body.status === "paid") after(() => markPaid(reference));
